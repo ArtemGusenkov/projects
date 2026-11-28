@@ -2,6 +2,8 @@ from dotenv import load_dotenv
 
 from langchain_gigachat import GigaChat
 from langchain.messages import SystemMessage, HumanMessage, AIMessage
+from langchain.agents.structured_output import ToolStrategy
+from langgraph.types import interrupt
 import os
 from typing import TypedDict, Literal
 import states as sts
@@ -26,12 +28,12 @@ def question_classifier_llm(state:sts.ModMessageState):
     - просто возвращай метки, которые будут больше соответствовать теме вопроса
     - на 1 вопрос возвращаей 1 метку, если в одном запросе несколько подвопросов, возвращай для каждого подвопроса свою метку
     возможные темы: 
-        1 - quotes : вопросы непостредственно связанные с котировками цен московской биржи
-        2 - news : вопросы связанные с новостями и событиями
-        3 - commodities : вопросы связанные с ценами на природные ресурсы
-        4 - recommendation : вопросы связанные с рекомендациями по покупкам активов
-        5 - other : заглушка для всех остальных вопросов связанных с финансами
-        6 - not_finance : если вопрос не подходит ни под одну из категорий 
+        stocks_quotes : вопросы связанные с котировками цен на акции московской биржи
+        bonds_quotes : вопросы связанные с котировками цен на облигации московской биржи
+        news : вопросы связанные с новостями и событиями
+        commodities : вопросы связанные с ценами на природные ресурсы
+        other : заглушка для всех остальных вопросов связанных с финансами
+        not_finance : если вопрос не подходит ни под одну из категорий 
     '''
     qcls = model.with_structured_output(sts.ClassifierAnswer)
     response = qcls.invoke([
@@ -43,10 +45,20 @@ def question_classifier_llm(state:sts.ModMessageState):
 
 
 def classifier_router(state:sts.ModMessageState):
-    if state['question_type'] == 'quotes':
+    if state['question_type'] == 'stocks_quotes':
         return 'ticker_finder'
+    elif state['question_type'] == 'bonds_quotes':
+        return 'bonds_quotes'
+    elif state['question_type'] == 'news':
+        return 'news'
+    elif state['question_type'] == 'commodities':
+        return 'commodities'
+    elif state['question_type'] == 'other':
+        return 'other'
+    elif state['question_type'] == 'not_finance':
+        return 'not_finance'
     else:
-        return 'END'
+        return 'end'
 
 
 def ticker_finder(state:sts.ModMessageState):
@@ -60,26 +72,52 @@ def ticker_finder(state:sts.ModMessageState):
         - не используй свои знания и свою память, и ничего не придумывай
         - на 1 вопрос возвращаей 1 тикер, если в одном запросе несколько подвопросов, возвращай для каждого подвопроса свой тикер 
         - в качестве ответа возвращай строку состояющую только из самих тикеров
+        - в качестве ответа верни строку с найденным тикером
         '''
     stocks_agent = create_agent(
         model=model,
         tools=[TavilySearch(max_results=3)],
         system_prompt=stocks_finder_system_prompt,
-        # response_format=sts.TickerFind
     )
+
     response = stocks_agent.invoke(
         {
             'messages':[{
                 'role':'user',
                 'content': state['question']
-            }
-            ]
+            }]
         }
     )
-    ticker = response['messages'][-1].content
-    # print(ticker)
-    # return {'ticker': response['ticker']}
-    return {'ticker': ticker}
+    res = response['messages'][-1].content
+    similar_res = tls.find_similar_stocks(res)
+    return {'ticker': res, 'types':similar_res}
+
+
+def router_2_usr_help(state:sts.ModMessageState):
+    if len(state['types'])>=2:
+        return 'human_stock_choose'
+    else:
+        return 'simple_stock_answer'
+
+
+def human_stock_choose(state:sts.ModMessageState):
+    payload = {
+        'question':(
+            f'''У акции нашлось несколько типов акций: {', '.join(state['types'])}
+                Выберите нужный
+            '''
+        ), 
+        'options': state['types']
+    }
+    while True:
+        user_decision = interrupt(payload)
+        if isinstance(user_decision, str):
+            user_decision = user_decision.strip().upper()
+            if user_decision in state['types']:
+                u_type = ('pref' if user_decision[-1]=='P' else 'common')
+                return {'ticker': user_decision, 'type': u_type, "user_stock_help": False}
+        payload = {**payload, 'error': 'нужно ввести корректно 1 тикер из предложенных'}
+
 
 
 def simple_stock_answer(state:sts.ModMessageState):
@@ -91,12 +129,16 @@ def simple_stock_answer(state:sts.ModMessageState):
     - не используй свои знания и свою память, и ничего не придумывай  
     - для функции запроса к мосбиже нужны будут тикер, интервал свеч, дата начала и дата конца периода 
     (тикер ации будет передан, интервал считай дневной если не передано другого, даты ты должен достать самостоятельно на основе контекста)
+    (если даты не переданы считай что запрос относится только к текущему дню)
+    (если дату требуется найти то используй тул(get_custom_date) в него нужно передать количество дней в качестве промежутка, 
+        если это количество дней дано то просто передай в функцию, если его нет то прикинь число самостоятельно)
+    (если временные промежутки переданы абстракно то выбирай ближайший промежуток от текущего дня)
     - функция запроса верднет pandas DataFrame его передавай дальше в нужный tool для получения окончательного ответа
-    - в качестве ответа верни строку с текстом ответа на вопрос + вывод тулов
+    - в качестве ответа верни строку с текстом ответа на вопрос
     '''
     stocks_answering_agent = create_agent(
             model=model,
-            tools=[tls.request_stocks_info, tls.get_today_date, tls.get_custom_date, tls.simple_stock_price, tls.mean_stock_price],
+            tools=[tls.get_today_date, tls.get_custom_date, tls.simple_stock_price, tls.mean_stock_price],
             system_prompt=llm_prompt,
             # response_format=sts.StocksAnswer
         )
@@ -112,4 +154,42 @@ def simple_stock_answer(state:sts.ModMessageState):
     # return {'answer': response['answer']}
     return {'answer': answ}
 
+def bonds_finder():
+    pass
 
+def bonds_answ():
+    pass
+
+
+def commodities_answ():
+    pass
+
+
+def other_question_answ(state:sts.ModMessageState):
+    llm_prompt = '''
+        - твоя задача взять переданный вопрос и сказать что хоть он и связан с финансами но этот агент не может ответить на подобный вопрос
+        - не отвечай на вопрос
+        - не используй свои знания и свою память, и ничего не придумывай
+        '''
+    # qcls = model.with_structured_output(sts.ClassifierAnswer)
+    response = model.invoke([
+        SystemMessage(llm_prompt),
+        HumanMessage(state['question'])
+    ])
+    answ = response.content
+    return {'answer': answ}
+
+def not_finansial_answ(state:sts.ModMessageState):
+    llm_prompt = '''
+        - твоя задача взять переданный вопрос и сказать что он не связан с финансами и ты не отвечаешь на подобные вопросы
+        - можешь добавить сарказма и иронии над вопросом
+        - не отвечай на вопрос
+        - не используй свои знания и свою память, и ничего не придумывай
+        '''
+    # qcls = model.with_structured_output(sts.ClassifierAnswer)
+    response = model.invoke([
+        SystemMessage(llm_prompt),
+        HumanMessage(state['question'])
+    ])
+    answ = response.content
+    return {'answer': answ}
