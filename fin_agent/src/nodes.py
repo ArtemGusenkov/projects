@@ -48,7 +48,7 @@ def classifier_router(state:sts.ModMessageState):
     if state['question_type'] == 'stocks_quotes':
         return 'ticker_finder'
     elif state['question_type'] == 'bonds_quotes':
-        return 'bonds_quotes'
+        return 'bonds_smt'
     elif state['question_type'] == 'news':
         return 'news'
     elif state['question_type'] == 'commodities':
@@ -157,8 +157,33 @@ def simple_stock_answer(state:sts.ModMessageState):
 def bonds_finder():
     pass
 
-def bonds_answ():
-    pass
+def simple_bonds_answ(state:sts.ModMessageState):
+    llm_prompt = '''
+        ты ассистент финансового рынка и отвечаешь на вопросы по облигаиям с мосбиржи:  
+        - твоя задача попытаться ответить на вопрос пользователя
+        - сейчас ты можешь использовать два тула (веб поиск и find_company_bonds)
+        - если вопрос связан с поиском облигаций одной компании то сначала найди разные короткие называния этой компании с помощью поисковика
+            (для поиска названий используй такую формулировку: какое название компании _ имеет поле облигаций emitent_title)
+            (и доставай из ответа на запрос как полное имя в разных формах, так и корокое название без всяких уточняющих дополненией)
+            и передай строку найденных названий разделенных запятой без пробела в функцию find_company_bonds
+        (если ответ функции ничего не вернул ответь чот не удалось найти облигации для этой компании)
+        - для всех остальных вопросов используй поиск, если он не даст точного ответа то просто ответь что не можешь дать точный ответ на вопрос
+        - в качестве ответа верни строку с текстом ответа на вопрос
+        '''
+    bonds_answering_agent = create_agent(
+            model=model,
+            tools=[tls.find_company_bonds, TavilySearch(max_results=3)],
+            system_prompt=llm_prompt,
+        )
+
+    response = bonds_answering_agent.invoke({
+        'messages':[{
+            'role' :'user',
+            'content':f'Вопрос пользователя: {state['question']}'
+        }]
+    })
+    answ = response['messages'][-1].content
+    return {'answer': answ}
 
 
 def commodities_answ():
@@ -178,6 +203,7 @@ def other_question_answ(state:sts.ModMessageState):
     ])
     answ = response.content
     return {'answer': answ}
+
 
 def not_finansial_answ(state:sts.ModMessageState):
     llm_prompt = '''

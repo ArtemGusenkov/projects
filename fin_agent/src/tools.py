@@ -6,27 +6,7 @@ import truststore
 
 truststore.inject_into_ssl()
 
-def request_stocks_info(ticker: str, interval:int, start_date: str, end_date:str) -> pd.DataFrame:
-    url = f'https://iss.moex.com/iss/engines/stock/markets/shares/securities/{ticker}/candles.json'
-
-    params = {
-            'from': start_date,
-            'till': end_date,
-            'interval': interval
-        }
-    response = requests.get(url, params=params)
-    data = response.json()
-    candles_data = data['candles']
-    df = pd.DataFrame(candles_data['data'], columns=candles_data['columns'])
-    numeric_cols = ['open', 'close', 'high', 'low', 'value', 'volume']
-    df[numeric_cols] = df[numeric_cols].apply(pd.to_numeric)
-    df['begin'] = pd.to_datetime(df['begin'])
-
-    return df
-
-# @tool
-# def web_search():
-#     pass
+BASE_ISS = "https://iss.moex.com/iss"
 
 @tool
 def get_today_date():
@@ -104,41 +84,112 @@ def mean_stock_price(ticker: str, interval:int, start_date: str, end_date:str) -
     )
 
 
-def load_traded_shares():
+@tool
+def find_company_bonds(company_name: str) -> str:
+    """
+    функция для поиска облигаций одной компании\эмитента
+    входные данные:  
+        - company_name: навзавние компании
+    выходные данные:
+        - список названий облигаций компании
+    """
+    company_name = company_name.lower()
+    company_name = company_name.split(',')
+    answ = []
+    for i in company_name:
+        df = load_bonds_info()
+        names = df["emitent_title"].str.lower().fillna("").astype(str)
+        bonds_list = df.loc[names.str.contains(i, regex=False)]
+        bond_names = bonds_list['shortname'].values.tolist()
+        answ.extend(bond_names)
+    answ = ', '.join(answ)
+    return answ
+
+
+def moex_get_request(session, url: str, end_point: str, params: dict) -> pd.DataFrame:
+    """
+    базовый запрос к iss московской биржи
+    """
     lst_dfs = []
     start = 0
-    with requests.Session() as session:
-        while True:
-            response = session.get(
-                "https://iss.moex.com/iss/securities.json",
-                params={
-                    "engine": "stock",
-                    "market": "shares",
-                    "group": "stock_shares",
-                    "is_trading": 1,
-                    "start": start,
-                    "limit": 100,
-                    "iss.meta": "off",
-                    "iss.only": "securities"
-                }
-            )
-            response.raise_for_status()
-            data = response.json()["securities"]
-            df_i = pd.DataFrame(data["data"], columns=data["columns"])
-            if df_i.empty:
-                break
-            lst_dfs.append(df_i)
-            start += len(df_i)
+    while True:
+        response = session.get(url, params={**params, 'start': start}, timeout=30)
+        response.raise_for_status()
+        data = response.json()[end_point]
+        df = pd.DataFrame(data["data"], columns=data["columns"])
+        if df.empty:
+            break
+        lst_dfs.append(df)
+        start += len(df)
+    return pd.concat(lst_dfs, ignore_index=True) 
 
-    df = pd.concat(lst_dfs, ignore_index=True)
-    cond_1 = df["type"].isin(["common_share", "preferred_share"])
-    cond_2 = df["is_traded"]==1
-    mask = cond_1 & cond_2
-    df = df.loc[mask].reset_index(drop=True)
+
+def request_stocks_info(ticker: str, interval:int, start_date: str, end_date:str) -> pd.DataFrame:
+    """
+    свечные данные переданного тикера акций
+    """
+    ticker = ticker.strip().upper()
+    url = f'{BASE_ISS}/engines/stock/markets/shares/securities/{ticker}/candles.json'
+    params = {
+            'from': start_date,
+            'till': end_date,
+            'interval': interval
+        }
+    numeric_cols = ['open', 'close', 'high', 'low', 'value', 'volume']
+    with requests.Session() as session:
+        df = moex_get_request(session, url, "candles", params)
+    df[numeric_cols] = df[numeric_cols].apply(pd.to_numeric)
+
     return df
 
-def find_similar_stocks(usr_ticker: str) :
-    tickers = load_traded_shares()['secid'].values.tolist()
+
+def load_bonds_info() -> pd.DataFrame:
+    """
+    каталог торгуемых облигаций
+    """
+    with requests.Session() as session:
+        params = {
+            "group_by": "group", 
+            "group_by_filter": "stock_bonds",
+            "limit": 100, 
+            "iss.meta": "off", 
+            "iss.only": "securities",
+            'is_trading': 1,
+        }
+        df = moex_get_request(session, f"{BASE_ISS}/securities.json", "securities", params)
+    df = df.reset_index(drop=True)
+    # df = df.loc[df["group"].isin(["stock_bonds"])]
+    return df#.drop_duplicates("secid").reset_index(drop=True)
+
+
+def load_stocks_info() -> pd.DataFrame:
+    """
+    каталог торгуемых акций
+    """
+    with requests.Session() as session:
+        params = {
+            'engine': 'stock',
+            'market': 'shares',
+            "group_by": "group",
+            "group_by_filter": "stock_shares",
+            'is_trading': 1,
+            'limit': 100,
+            'iss.meta': 'off',
+            'iss.only': 'securities'
+        }
+        df = moex_get_request(session, f"{BASE_ISS}/securities.json", "securities", params)
+    return df.drop_duplicates("secid").reset_index(drop=True)
+
+
+def find_similar_stocks(usr_ticker: str) -> list:
+    """
+    поиск компаний с обычными и привелигерованными акциями
+    """
+    tickers = load_stocks_info()['secid'].values.tolist()
     usr_ticker = usr_ticker.strip().upper()
     similar_stks = [i for i in tickers if i.startswith(usr_ticker)]
     return similar_stks
+
+
+
+
