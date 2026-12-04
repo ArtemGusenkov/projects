@@ -11,6 +11,8 @@ graph_builder.add_node('simple_stock_answer', nodes.simple_stock_answer)
 graph_builder.add_node('bond_answer', nodes.simple_bonds_answ)
 graph_builder.add_node('other', nodes.other_question_answ)
 graph_builder.add_node('not_finance', nodes.not_finansial_answ)
+graph_builder.add_node('news', nodes.news_answ)
+graph_builder.add_node('commodities', nodes.commodities_answ)
 
 graph_builder.add_edge(START, 'classifier')
 graph_builder.add_conditional_edges(
@@ -19,6 +21,8 @@ graph_builder.add_conditional_edges(
     {
         'ticker_finder':'ticker_finder',
         'bonds_smt':'bond_answer',
+        'news':'news',
+        'commodities':'commodities',
         'other':'other',
         'not_finance':'not_finance',
         'end':END

@@ -115,7 +115,7 @@ def human_stock_choose(state:sts.ModMessageState):
             user_decision = user_decision.strip().upper()
             if user_decision in state['types']:
                 u_type = ('pref' if user_decision[-1]=='P' else 'common')
-                return {'ticker': user_decision, 'type': u_type, "user_stock_help": False}
+                return {'ticker': user_decision, 'type': u_type, 'user_stock_help': False}
         payload = {**payload, 'error': 'нужно ввести корректно 1 тикер из предложенных'}
 
 
@@ -186,9 +186,60 @@ def simple_bonds_answ(state:sts.ModMessageState):
     return {'answer': answ}
 
 
-def commodities_answ():
-    pass
+def commodities_answ(state:sts.ModMessageState):
+    llm_prompt = '''
+    ты ассистент финансового рынка и отвечаешь на вопросы по ценам на природные ресурсы и товары
+    (нефть, природный газ, золото, серебро, платина, палладий, медь, алюминий и т.п.):
+    - твоя задача с помощью tool(commodity_price) получить последнюю цену на ресурс из вопроса
+    - тикер для функции тебе нужно достать на основе контекта вопроса и найти в поисковике(TavilySearch) с этого сайта 'https://finance.yahoo.com/markets/commodities'
+    - если в вопросе несколько ресурсов, вызови tool для каждого ресурса отдельно
+    - не используй свои знания и свою память, и ничего не придумывай
+    - ответь на вопрос словами, опираясь только на данные, которые вернул tool
+    - в качестве ответа верни строку с текстом ответа на вопрос
+    '''
+    commd_agent = create_agent(
+        model=model,
+        tools=[tls.commodity_price, TavilySearch(max_results=3)],
+        system_prompt=llm_prompt
+    )
 
+    resp = commd_agent.invoke({
+        'messages':[{
+            'role':'user',
+            'content':state['question']
+        }]
+    })
+
+    answ = resp['messages'][-1].content
+    return {'answer':answ}
+
+def news_answ(state:sts.ModMessageState):
+    llm_prompt = '''
+    ты ассистент, который отвечает на вопросы о последних новостях рынков и экономики:
+    - твоя задача с помощью tool(telgrm_parser) достать недавние посты из инвестиционных телеграм-каналов
+    - в query передавай ключевые слова из вопроса пользователя  (тему: 'акции', 'нефть', 'санкции',
+      'ключевая ставка', 'рост', 'падение' и т.п.)
+      (пытайся использовать минимальное количество ключевых слов, если слов несколько то в тул передавай их разделенные пробелом)
+    - на основе найденных постов ответь на вопрос пользователя
+    - не используй свои знания и свою память, и ничего не придумывай
+    - если постов по теме не нашлось, скажи, что свежих новостей по теме не найдено
+    - в качестве ответа верни строку с текстом ответа на вопрос
+    '''
+    news_answ_agent = create_agent(
+        model=model,
+        tools=[tls.telgrm_parser],
+        system_prompt=llm_prompt
+    )
+
+    resp = news_answ_agent.invoke({
+        'messages':[{
+            'role':'user',
+            'content':state['question']
+        }]
+    })
+
+    answ = resp['messages'][-1].content
+    return {'answer':answ}
 
 def other_question_answ(state:sts.ModMessageState):
     llm_prompt = '''
