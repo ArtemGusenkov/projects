@@ -1,4 +1,192 @@
-recall@5: 41.41 %
-precision@5: 8.28 %
-hit@5: 41.41 %
-mean_reciprocal_rank: 76.50 %
+Sherlock_books
+base
+recall@5: 14.50 %
+recall@10: 22.00 %
+recall@20: 26.33 %
+precision@5: 4.20 %
+precision@10: 3.40 %
+precision@20: 2.05 %
+hit@5: 19.00 %
+hit@10: 27.00 %
+hit@20: 32.00 %
+mean_reciprocal_rank@5: 58.86 %
+mean_reciprocal_rank@10: 45.65 %
+mean_reciprocal_rank@20: 39.34 %
+
+
+Sherlock_books
+with question rewriter
+recall@5: 13.50 %
+recall@10: 22.00 %
+recall@20: 26.33 %
+precision@5: 4.00 %
+precision@10: 3.40 %
+precision@20: 2.05 %
+hit@5: 18.00 %
+hit@10: 27.00 %
+hit@20: 32.00 %
+mean_reciprocal_rank@5: 60.56 %
+mean_reciprocal_rank@10: 45.21 %
+mean_reciprocal_rank@20: 39.03 %
+
+
+Sherlock_books
+set_2
+recall@5: 26.50 %
+recall@10: 34.67 %
+recall@20: 47.17 %
+precision@5: 7.00 %
+precision@10: 4.70 %
+precision@20: 3.15 %
+hit@5: 33.00 %
+hit@10: 42.00 %
+hit@20: 56.00 %
+mean_reciprocal_rank@5: 73.18 %
+mean_reciprocal_rank@10: 60.53 %
+mean_reciprocal_rank@20: 47.07 %
+
+
+Sherlock_books
+set_2, hybrid search
+recall@5: 39.83 %
+recall@10: 46.17 %
+recall@20: 56.67 %
+precision@5: 10.40 %
+precision@10: 6.10 %
+precision@20: 3.70 %
+hit@5: 49.00 %
+hit@10: 55.00 %
+hit@20: 65.00 %
+mean_reciprocal_rank@5: 71.39 %
+mean_reciprocal_rank@10: 65.10 %
+mean_reciprocal_rank@20: 56.14 %
+
+
+Sherlock_books
+set_3, hybrid search
+recall@5: 50.00 %
+recall@10: 53.17 %
+recall@20: 61.50 %
+precision@5: 13.00 %
+precision@10: 7.00 %
+precision@20: 4.05 %
+hit@5: 58.00 %
+hit@10: 61.00 %
+hit@20: 69.00 %
+mean_reciprocal_rank@5: 77.41 %
+mean_reciprocal_rank@10: 74.30 %
+mean_reciprocal_rank@20: 66.49 %
+
+
+Sherlock_books
+set_3, hybrid search
+recall@5: 48.57 %
+recall@10: 72.86 %
+recall@20: 75.71 %
+precision@5: 15.43 %
+precision@10: 11.43 %
+precision@20: 6.00 %
+hit@5: 68.57 %
+hit@10: 88.57 %
+hit@20: 91.43 %
+mean_reciprocal_rank@5: 60.49 %
+mean_reciprocal_rank@10: 50.09 %
+mean_reciprocal_rank@20: 48.81 %
+
+
+Sherlock_books
+new_set, hybrid search
+recall@5: 72.83 %
+recall@10: 84.42 %
+recall@20: 86.96 %
+precision@5: 20.00 %
+precision@10: 11.85 %
+precision@20: 6.20 %
+hit@5: 89.13 %
+hit@10: 98.91 %
+hit@20: 100.00 %
+mean_reciprocal_rank@5: 70.53 %
+mean_reciprocal_rank@10: 64.96 %
+mean_reciprocal_rank@20: 64.35 %
+
+
+Sherlock_books
+base gold set, embeddings search
+recall@5: 72.28 %
+recall@10: 84.42 %
+recall@20: 86.96 %
+precision@5: 19.78 %
+precision@10: 11.85 %
+precision@20: 6.20 %
+hit@5: 89.13 %
+hit@10: 98.91 %
+hit@20: 100.00 %
+mean_reciprocal_rank@5: 70.22 %
+mean_reciprocal_rank@10: 64.71 %
+mean_reciprocal_rank@20: 64.11 %
+
+
+Sherlock_books
+base gold set, embeddings search
+recall@5: 48.19 %
+recall@10: 59.60 %
+recall@20: 67.03 %
+precision@5: 13.26 %
+precision@10: 8.48 %
+precision@20: 4.78 %
+hit@5: 60.87 %
+hit@10: 73.91 %
+hit@20: 78.26 %
+mean_reciprocal_rank@5: 63.69 %
+mean_reciprocal_rank@10: 54.81 %
+mean_reciprocal_rank@20: 52.10 %
+
+
+Sherlock_books
+base gold set, hybrid search
+recall@5: 72.83 %
+recall@10: 84.42 %
+recall@20: 86.96 %
+precision@5: 20.00 %
+precision@10: 11.85 %
+precision@20: 6.20 %
+hit@5: 89.13 %
+hit@10: 98.91 %
+hit@20: 100.00 %
+mean_reciprocal_rank@5: 70.53 %
+mean_reciprocal_rank@10: 64.98 %
+mean_reciprocal_rank@20: 64.37 %
+
+
+Sherlock_books
+base gold set, hybrid search, with question rewriter
+recall@5: 72.83 %
+recall@10: 83.88 %
+recall@20: 86.96 %
+precision@5: 20.00 %
+precision@10: 11.74 %
+precision@20: 6.20 %
+hit@5: 89.13 %
+hit@10: 98.91 %
+hit@20: 100.00 %
+mean_reciprocal_rank@5: 67.32 %
+mean_reciprocal_rank@10: 62.06 %
+mean_reciprocal_rank@20: 61.49 %
+
+
+Sherlock_books
+base gold set, hybrid search, with reranker
+recall@5: 73.37 %
+recall@10: 81.70 %
+recall@20: 86.96 %
+precision@5: 20.00 %
+precision@10: 11.52 %
+precision@20: 6.20 %
+hit@5: 86.96 %
+hit@10: 95.65 %
+hit@20: 100.00 %
+mean_reciprocal_rank@5: 87.60 %
+mean_reciprocal_rank@10: 80.91 %
+mean_reciprocal_rank@20: 77.71 %
+
+
